@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudyFlow AI — MVP</title>
+
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1B2A24">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StudyFlow">
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --board:#1B2A24;
+    --board-2:#223830;
+    --chalk:#F2EFE4;
+    --chalk-dim:#B9C4BC;
+    --yellow:#E8D44D;
+    --coral:#E8836B;
+    --sage:#5C7A6E;
+    --line:#374A41;
+    --serif:'Iowan Old Style','Georgia',serif;
+    --sans:'Avenir Next','Segoe UI',system-ui,sans-serif;
+    --mono:'SF Mono','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--board);
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.03), transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(255,255,255,0.02), transparent 60%);
+    color:var(--chalk);
+    font-family:var(--sans);
+    min-height:100vh;
+    padding:32px 18px 60px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+
+  /* HEADER */
+  header{margin-bottom:34px;}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.18em;
+    color:var(--sage);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:var(--serif);
+    font-weight:400;
+    font-size:42px;
+    margin:0 0 6px;
+    letter-spacing:.2px;
+  }
+  h1 em{color:var(--yellow);font-style:normal;}
+  .sub{color:var(--chalk-dim);font-size:15px;max-width:520px;line-height:1.5;}
+  .chalk-rule{
+    height:2px;margin-top:22px;
+    background:repeating-linear-gradient(90deg,var(--line) 0 10px, transparent 10px 16px);
+    border-radius:2px;
+  }
+  .install-btn{
+    display:none;
+    align-items:center;gap:8px;
+    background:var(--board-2);
+    border:1px solid var(--yellow);
+    color:var(--yellow);
+    padding:9px 16px;
+    font-size:13px;
+    border-radius:20px;
+    margin-top:18px;
+  }
+  .install-btn.show{display:inline-flex;}
+
+  /* INPUT CARD */
+  .card{
+    background:var(--board-2);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px;
+    margin-bottom:22px;
+  }
+  textarea{
+    width:100%;
+    min-height:160px;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--chalk);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.6;
+    resize:vertical;
+  }
+  textarea::placeholder{color:var(--chalk-dim);}
+  .card-foot{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:10px;border-top:1px dashed var(--line);padding-top:14px;
+    flex-wrap:wrap;gap:10px;
+  }
+  .count{font-family:var(--mono);font-size:11px;color:var(--chalk-dim);}
+
+  /* TABS texto/foto */
+  .input-tabs{display:flex;gap:6px;margin-bottom:16px;}
+  .tab-btn{
+    background:transparent;border:1px solid var(--line);
+    color:var(--chalk-dim);padding:7px 14px;font-size:12.5px;
+    font-family:var(--mono);border-radius:20px;
+  }
+  .tab-btn.active{border-color:var(--yellow);color:var(--yellow);}
+
+  /* DROPZONE foto */
+  .dropzone{
+    border:1.5px dashed var(--line);
+    border-radius:12px;
+    padding:30px 18px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--yellow);
+    background:rgba(232,212,77,0.04);
+  }
+  .dropzone-icon{font-size:26px;margin-bottom:8px;}
+  .dropzone-title{font-family:var(--serif);font-size:17px;margin:0 0 4px;}
+  .dropzone-sub{font-size:12.5px;color:var(--chalk-dim);}
+  .dropzone input{display:none;}
+
+  .photo-preview{
+    display:flex;align-items:center;gap:14px;
+    margin-top:14px;padding:12px;
+    border:1px solid var(--line);border-radius:10px;
+    background:rgba(255,255,255,0.02);
+  }
+  .photo-preview img{
+    width:64px;height:64px;object-fit:cover;border-radius:8px;
+    border:1px solid var(--line);
+  }
+  .photo-meta{flex:1;}
+  .photo-name{font-size:13px;color:var(--chalk);}
+  .photo-action{font-family:var(--mono);font-size:11px;color:var(--coral);cursor:pointer;border:none;background:none;padding:0;margin-top:4px;}
+
+  .ocr-progress-wrap{margin-top:12px;display:none;}
+  .ocr-progress-wrap.show{display:block;}
+  .ocr-bar-track{
+    height:6px;border-radius:6px;background:var(--line);overflow:hidden;
+  }
+  .ocr-bar-fill{
+    height:100%;width:0%;background:var(--yellow);
+    transition:width .2s ease;
+  }
+  .ocr-label{font-family:var(--mono);font-size:11px;color:var(--sage);margin-top:6px;}
+
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  button{
+    font-family:var(--sans);
+    border:none;
+    cursor:pointer;
+    border-radius:8px;
+    font-weight:600;
+    transition:transform .12s ease, opacity .12s ease;
+  }
+  button:active{transform:scale(.97);}
+  button:disabled{opacity:.45;cursor:default;}
+
+  .btn-main{
+    background:var(--yellow);
+    color:#1B2A24;
+    padding:11px 20px;
+    font-size:14px;
+  }
+  .btn-main:hover:not(:disabled){opacity:.9;}
+  .btn-ghost{
+    background:transparent;
+    color:var(--chalk);
+    border:1px solid var(--line);
+    padding:9px 16px;
+    font-size:13px;
+  }
+  .btn-ghost:hover:not(:disabled){border-color:var(--sage);}
+  .btn-ghost.active{border-color:var(--yellow);color:var(--yellow);}
+
+  .status{
+    font-family:var(--mono);font-size:12px;color:var(--sage);
+    display:none;align-items:center;gap:8px;margin:6px 0 18px;
+  }
+  .status.show{display:flex;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--yellow);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
+
+  .error{
+    font-family:var(--mono);font-size:12px;color:var(--coral);
+    background:rgba(232,131,107,0.08);border:1px solid rgba(232,131,107,0.3);
+    border-radius:8px;padding:10px 12px;margin-bottom:18px;display:none;
+  }
+  .error.show{display:block;}
+
+  /* TOOLBAR */
+  .toolbar{
+    display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    margin-bottom:18px;
+  }
+  .toolbar .spacer{flex:1;}
+  select, .rate-wrap{
+    background:var(--board-2);
+    border:1px solid var(--line);
+    color:var(--chalk);
+    font-family:var(--mono);
+    font-size:12px;
+    border-radius:8px;
+    padding:8px 10px;
+  }
+  .rate-wrap{display:flex;align-items:center;gap:6px;}
+  input[type=range]{width:80px;accent-color:var(--yellow);}
+
+  /* SECTIONS */
+  .sec{
+    background:var(--board-2);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:20px 22px;
+    margin-bottom:16px;
+    position:relative;
+  }
+  .sec.learned{border-color:var(--sage);}
+  .sec.learned .sec-title{color:var(--chalk-dim);}
+  .sec.playing{border-color:var(--yellow);}
+  .sec-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+  .sec-tag{
+    font-family:var(--mono);font-size:11px;color:var(--sage);letter-spacing:.1em;
+    text-transform:uppercase;margin-bottom:6px;
+  }
+  .sec-title{
+    font-family:var(--serif);font-size:22px;margin:0 0 10px;
+    text-decoration:underline;text-decoration-color:var(--coral);
+    text-decoration-thickness:2px;text-underline-offset:5px;
+  }
+  .sec-text{font-size:14.5px;line-height:1.65;color:var(--chalk);margin:0 0 14px;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;}
+  .chip{
+    font-family:var(--mono);font-size:11px;
+    border:1px solid var(--yellow);
+    color:var(--yellow);
+    border-radius:20px;padding:4px 10px;
+  }
+  .sec-controls{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    border-top:1px dashed var(--line);padding-top:12px;
+  }
+  .play-btn{
+    width:34px;height:34px;border-radius:50%;
+    background:var(--yellow);color:#1B2A24;
+    display:flex;align-items:center;justify-content:center;font-size:13px;
+  }
+  .learned-toggle{
+    display:flex;align-items:center;gap:6px;font-size:12px;color:var(--chalk-dim);
+    cursor:pointer;margin-left:auto;
+  }
+  .learned-toggle input{accent-color:var(--sage);}
+
+  /* RESUMEN */
+  #resumenBox{display:none;margin-top:6px;}
+  #resumenBox.show{display:block;}
+  .resumen-text{font-size:14px;line-height:1.7;white-space:pre-wrap;}
+
+  footer{
+    text-align:center;color:var(--chalk-dim);font-family:var(--mono);
+    font-size:11px;margin-top:50px;letter-spacing:.05em;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">studyflow · mvp</div>
+    <h1>Tus apuntes,<br><em>en voz</em> de profesor.</h1>
+    <p class="sub">Pega tu material. La IA lo limpia, lo ordena de fácil a difícil y lo explica por temas. Después lo escuchas, sección por sección.</p>
+    <div class="chalk-rule"></div>
+    <button class="install-btn" id="installBtn">📲 Instalar app en el celular</button>
+  </header>
+
+  <div class="input-tabs">
+    <button class="tab-btn active" id="tabText">✍️ Pegar texto</button>
+    <button class="tab-btn" id="tabPhoto">📷 Subir foto</button>
+  </div>
+
+  <div class="card">
+    <div class="panel active" id="panelText">
+      <textarea id="inputText" placeholder="Pega aquí tus apuntes, sin importar el desorden..."></textarea>
+    </div>
+
+    <div class="panel" id="panelPhoto">
+      <div class="dropzone" id="dropzone">
+        <div class="dropzone-icon">📷</div>
+        <p class="dropzone-title">Sube una foto de tus apuntes</p>
+        <p class="dropzone-sub">Click para elegir, arrastrar, o tomar una foto desde el celular</p>
+        <input type="file" id="photoInput" accept="image/*" capture="environment">
+      </div>
+      <div class="photo-preview" id="photoPreview" style="display:none">
+        <img id="photoThumb" src="" alt="">
+        <div class="photo-meta">
+          <div class="photo-name" id="photoName">imagen.jpg</div>
+          <button class="photo-action" id="photoRemove">quitar foto</button>
+        </div>
+      </div>
+      <div class="ocr-progress-wrap" id="ocrProgressWrap">
+        <div class="ocr-bar-track"><div class="ocr-bar-fill" id="ocrBarFill"></div></div>
+        <div class="ocr-label" id="ocrLabel">leyendo imagen...</div>
+      </div>
+    </div>
+
+    <div class="card-foot">
+      <span class="count" id="charCount">0 caracteres</span>
+      <button class="btn-main" id="processBtn">Procesar con IA</button>
+    </div>
+  </div>
+
+  <div class="status" id="statusLine"><span class="dot"></span><span id="statusText">Organizando temas...</span></div>
+  <div class="error" id="errorBox"></div>
+
+  <div id="resultsArea" style="display:none">
+
+    <div class="toolbar">
+      <button class="btn-ghost" id="btnResumenCorto">Resumen corto</button>
+      <button class="btn-ghost" id="btnResumenCompleto">Resumen completo</button>
+      <button class="btn-ghost" id="btnResumenExamen">Versión examen</button>
+      <div class="spacer"></div>
+      <button class="btn-ghost" id="btnRepaso">▶ Repaso rápido</button>
+    </div>
+
+    <div class="card" id="resumenBox">
+      <div class="sec-tag" id="resumenTag">Resumen</div>
+      <div class="resumen-text" id="resumenText"></div>
+    </div>
+
+    <div class="toolbar">
+      <select id="voiceSelect"></select>
+      <div class="rate-wrap">
+        <span>velocidad</span>
+        <input type="range" id="rateRange" min="0.6" max="1.6" step="0.1" value="1">
+        <span id="rateVal">1.0x</span>
+      </div>
+    </div>
+
+    <div id="sections"></div>
+  </div>
+
+  <footer>hecho con tesseract.js (ocr) + web speech api + claude api · gratis · funciona en cualquier navegador</footer>
+</div>
+
+<script>
+const inputText = document.getElementById('inputText');
+const charCount = document.getElementById('charCount');
+const processBtn = document.getElementById('processBtn');
+const statusLine = document.getElementById('statusLine');
+const statusText = document.getElementById('statusText');
+const errorBox = document.getElementById('errorBox');
+const resultsArea = document.getElementById('resultsArea');
+const sectionsEl = document.getElementById('sections');
+const voiceSelect = document.getElementById('voiceSelect');
+const rateRange = document.getElementById('rateRange');
+const rateVal = document.getElementById('rateVal');
+const resumenBox = document.getElementById('resumenBox');
+const resumenText = document.getElementById('resumenText');
+const resumenTag = document.getElementById('resumenTag');
+
+/* ---------- TABS texto / foto ---------- */
+const tabText = document.getElementById('tabText');
+const tabPhoto = document.getElementById('tabPhoto');
+const panelText = document.getElementById('panelText');
+const panelPhoto = document.getElementById('panelPhoto');
+
+tabText.addEventListener('click', () => {
+  tabText.classList.add('active'); tabPhoto.classList.remove('active');
+  panelText.classList.add('active'); panelPhoto.classList.remove('active');
+});
+tabPhoto.addEventListener('click', () => {
+  tabPhoto.classList.add('active'); tabText.classList.remove('active');
+  panelPhoto.classList.add('active'); panelText.classList.remove('active');
+});
+
+/* ---------- DROPZONE + OCR ---------- */
+const dropzone = document.getElementById('dropzone');
+const photoInput = document.getElementById('photoInput');
+const photoPreview = document.getElementById('photoPreview');
+const photoThumb = document.getElementById('photoThumb');
+const photoName = document.getElementById('photoName');
+const photoRemove = document.getElementById('photoRemove');
+const ocrProgressWrap = document.getElementById('ocrProgressWrap');
+const ocrBarFill = document.getElementById('ocrBarFill');
+const ocrLabel = document.getElementById('ocrLabel');
+
+dropzone.addEventListener('click', () => photoInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  if(e.dataTransfer.files.length) handlePhoto(e.dataTransfer.files[0]);
+});
+photoInput.addEventListener('change', () => {
+  if(photoInput.files.length) handlePhoto(photoInput.files[0]);
+});
+photoRemove.addEventListener('click', (e) => {
+  e.stopPropagation();
+  photoPreview.style.display = 'none';
+  photoInput.value = '';
+  ocrProgressWrap.classList.remove('show');
+});
+
+async function handlePhoto(file){
+  clearError();
+  const url = URL.createObjectURL(file);
+  photoThumb.src = url;
+  photoName.textContent = file.name;
+  photoPreview.style.display = 'flex';
+
+  ocrProgressWrap.classList.add('show');
+  ocrBarFill.style.width = '0%';
+  ocrLabel.textContent = 'preparando el lector...';
+  processBtn.disabled = true;
+
+  try{
+    if(typeof Tesseract === 'undefined'){
+      throw new Error('No se pudo cargar el lector de imágenes (Tesseract). Revisa tu conexión.');
+    }
+    const worker = await Tesseract.createWorker('spa', 1, {
+      logger: m => {
+        if(m.status === 'recognizing text'){
+          const pct = Math.round((m.progress || 0) * 100);
+          ocrBarFill.style.width = pct + '%';
+          ocrLabel.textContent = 'leyendo la imagen... ' + pct + '%';
+        } else if(m.status){
+          ocrLabel.textContent = m.status.replace(/_/g,' ') + '...';
+        }
+      }
+    });
+    const { data } = await worker.recognize(file);
+    await worker.terminate();
+
+    const extracted = (data.text || '').trim();
+    if(!extracted){
+      throw new Error('No se reconoció texto en la imagen. Probá con una foto más nítida y con buena luz.');
+    }
+
+    ocrLabel.textContent = 'texto extraído ✓';
+    ocrBarFill.style.width = '100%';
+
+    inputText.value = inputText.value
+      ? inputText.value.trim() + '\n\n' + extracted
+      : extracted;
+    charCount.textContent = inputText.value.length + ' caracteres';
+
+    tabText.click();
+  } catch(err){
+    showError('Error al leer la imagen: ' + err.message);
+    ocrProgressWrap.classList.remove('show');
+  } finally {
+    processBtn.disabled = false;
+  }
+}
+
+let sections = [];      // { titulo, explicacion, conceptos, learned }
+let originalText = '';
+let currentUtterance = null;
+let repasoQueue = [];
+
+inputText.addEventListener('input', () => {
+  charCount.textContent = inputText.value.length + ' caracteres';
+});
+
+function showError(msg){
+  errorBox.textContent = msg;
+  errorBox.classList.add('show');
+}
+function clearError(){ errorBox.classList.remove('show'); }
+function setStatus(msg){
+  if(msg){ statusText.textContent = msg; statusLine.classList.add('show'); }
+  else { statusLine.classList.remove('show'); }
+}
+
+async function callClaude(systemPrompt, userPrompt){
+  const response = await fetch("/api/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      system: systemPrompt,
+      prompt: userPrompt
+    })
+  });
+  const data = await response.json();
+  if(!response.ok){
+    throw new Error(data?.error || "Error de red al llamar a la IA (" + response.status + ")");
+  }
+  return (data.text || '').trim();
+}
+
+function parseJsonLoose(text){
+  let clean = text.replace(/```json/g, '').replace(/```/g, '').trim();
+  const start = clean.indexOf('{');
+  const end = clean.lastIndexOf('}');
+  if(start === -1 || end === -1) throw new Error("La IA no devolvió JSON válido.");
+  clean = clean.slice(start, end+1);
+  return JSON.parse(clean);
+}
+
+processBtn.addEventListener('click', async () => {
+  clearError();
+  const raw = inputText.value.trim();
+  if(raw.length < 20){
+    showError("Pega un poco más de texto para poder organizarlo.");
+    return;
+  }
+  originalText = raw;
+  processBtn.disabled = true;
+  setStatus("Limpiando y organizando tus apuntes...");
+  resultsArea.style.display = 'none';
+  resumenBox.classList.remove('show');
+
+  try{
+    const system = `Eres un motor de procesamiento para una app de estudio. Recibes apuntes crudos (con errores, ruido, emojis, desorden) y devuelves SOLO un objeto JSON, sin texto adicional, sin backticks, sin markdown. Formato exacto:
+{"secciones":[{"titulo":"...", "explicacion":"...", "conceptos_clave":["...","..."]}]}
+
+Reglas:
+- Limpia errores ortográficos y elimina ruido (emojis, símbolos sueltos, redundancia).
+- Divide el contenido en 2 a 6 temas con títulos cortos y claros.
+- Ordénalos de más fácil/fundamental a más difícil/avanzado.
+- "explicacion" debe sonar como un profesor explicando el tema con claridad, en 2 a 5 frases, sin tecnicismos innecesarios.
+- "conceptos_clave" son 2 a 5 palabras o frases cortas, las que más probablemente aparecerían en un examen.
+- Responde en el mismo idioma del texto original.
+- No incluyas nada fuera del JSON.`;
+
+    const result = await callClaude(system, "Apuntes:\n\n" + raw);
+    const parsed = parseJsonLoose(result);
+    if(!parsed.secciones || !parsed.secciones.length) throw new Error("No se generaron secciones.");
+
+    sections = parsed.secciones.map(s => ({
+      titulo: s.titulo || "Sin título",
+      explicacion: s.explicacion || "",
+      conceptos: s.conceptos_clave || [],
+      learned: false
+    }));
+
+    renderSections();
+    resultsArea.style.display = 'block';
+    setStatus(null);
+  } catch(err){
+    setStatus(null);
+    showError("No se pudo procesar: " + err.message);
+  } finally {
+    processBtn.disabled = false;
+  }
+});
+
+function renderSections(){
+  sectionsEl.innerHTML = '';
+  sections.forEach((sec, i) => {
+    const div = document.createElement('div');
+    div.className = 'sec';
+    div.id = 'sec-' + i;
+    div.innerHTML = `
+      <div class="sec-top">
+        <div>
+          <div class="sec-tag">Tema ${String(i+1).padStart(2,'0')}</div>
+          <h3 class="sec-title">${escapeHtml(sec.titulo)}</h3>
+        </div>
+      </div>
+      <p class="sec-text">${escapeHtml(sec.explicacion)}</p>
+      <div class="chips">${sec.conceptos.map(c => `<span class="chip">${escapeHtml(c)}</span>`).join('')}</div>
+      <div class="sec-controls">
+        <button class="play-btn" data-idx="${i}">▶</button>
+        <label class="learned-toggle">
+          <input type="checkbox" data-learned="${i}"> ya aprendido
+        </label>
+      </div>
+    `;
+    sectionsEl.appendChild(div);
+  });
+
+  sectionsEl.querySelectorAll('.play-btn').forEach(btn => {
+    btn.addEventListener('click', () => toggleSpeak(parseInt(btn.dataset.idx), btn));
+  });
+  sectionsEl.querySelectorAll('[data-learned]').forEach(box => {
+    box.addEventListener('change', () => {
+      const idx = parseInt(box.dataset.learned);
+      sections[idx].learned = box.checked;
+      document.getElementById('sec-'+idx).classList.toggle('learned', box.checked);
+    });
+  });
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+/* ---------- VOCES ---------- */
+function loadVoices(){
+  const voices = speechSynthesis.getVoices();
+  const spanish = voices.filter(v => v.lang.toLowerCase().startsWith('es'));
+  const list = spanish.length ? spanish : voices;
+  voiceSelect.innerHTML = list.map((v,i) => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('');
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+rateRange.addEventListener('input', () => {
+  rateVal.textContent = parseFloat(rateRange.value).toFixed(1) + 'x';
+});
+
+function getSelectedVoice(){
+  const name = voiceSelect.value;
+  return speechSynthesis.getVoices().find(v => v.name === name);
+}
+
+function speakText(text, onend){
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  const voice = getSelectedVoice();
+  if(voice) utter.voice = voice;
+  utter.rate = parseFloat(rateRange.value);
+  utter.onend = onend || null;
+  currentUtterance = utter;
+  speechSynthesis.speak(utter);
+}
+
+let activeIdx = null;
+function toggleSpeak(idx, btn){
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('playing'));
+  if(activeIdx === idx && speechSynthesis.speaking){
+    speechSynthesis.cancel();
+    activeIdx = null;
+    document.querySelectorAll('.play-btn').forEach(b => b.textContent = '▶');
+    return;
+  }
+  document.querySelectorAll('.play-btn').forEach(b => b.textContent = '▶');
+  activeIdx = idx;
+  btn.textContent = '❙❙';
+  document.getElementById('sec-'+idx).classList.add('playing');
+  const sec = sections[idx];
+  const text = sec.titulo + ". " + sec.explicacion + (sec.conceptos.length ? (". Conceptos clave: " + sec.conceptos.join(", ") + ".") : "");
+  speakText(text, () => {
+    btn.textContent = '▶';
+    document.getElementById('sec-'+idx).classList.remove('playing');
+    activeIdx = null;
+  });
+}
+
+/* ---------- REPASO RÁPIDO ---------- */
+document.getElementById('btnRepaso').addEventListener('click', () => {
+  speechSynthesis.cancel();
+  repasoQueue = sections.map((s,i) => i).filter(i => !sections[i].learned);
+  if(!repasoQueue.length){
+    repasoQueue = sections.map((s,i) => i);
+  }
+  playRepasoQueue();
+});
+
+function playRepasoQueue(){
+  if(!repasoQueue.length) return;
+  const idx = repasoQueue.shift();
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('playing'));
+  document.getElementById('sec-'+idx).classList.add('playing');
+  document.getElementById('sec-'+idx).scrollIntoView({behavior:'smooth', block:'center'});
+  const sec = sections[idx];
+  const text = "Tema: " + sec.titulo + ". " + sec.explicacion;
+  speakText(text, () => {
+    document.getElementById('sec-'+idx).classList.remove('playing');
+    playRepasoQueue();
+  });
+}
+
+/* ---------- RESÚMENES ---------- */
+async function generarResumen(tipo, label){
+  clearError();
+  resumenBox.classList.add('show');
+  resumenTag.textContent = label;
+  resumenText.textContent = 'Generando...';
+
+  const instrucciones = {
+    corto: "Genera un resumen MUY corto (máximo 5 líneas) con solo lo esencial para repasar en minutos.",
+    completo: "Genera un resumen completo pero ordenado, cubriendo todos los temas con sus explicaciones, en formato de lista por tema.",
+    examen: "Genera una versión 'para examen': lista de posibles preguntas con sus respuestas breves, basada en los conceptos clave de cada tema."
+  };
+
+  try{
+    const system = "Eres un asistente de estudio. Responde solo con el contenido solicitado, sin preámbulos, en el mismo idioma del texto original. Usa texto plano, sin markdown pesado.";
+    const contexto = "Texto original:\n" + originalText + "\n\nTemas ya organizados:\n" +
+      sections.map(s => `- ${s.titulo}: ${s.explicacion} (conceptos: ${s.conceptos.join(', ')})`).join('\n');
+    const userPrompt = instrucciones[tipo] + "\n\n" + contexto;
+    const result = await callClaude(system, userPrompt);
+    resumenText.textContent = result;
+  } catch(err){
+    resumenText.textContent = '';
+    showError("No se pudo generar el resumen: " + err.message);
+  }
+}
+
+document.getElementById('btnResumenCorto').addEventListener('click', () => generarResumen('corto', 'Resumen corto'));
+document.getElementById('btnResumenCompleto').addEventListener('click', () => generarResumen('completo', 'Resumen completo'));
+document.getElementById('btnResumenExamen').addEventListener('click', () => generarResumen('examen', 'Versión examen'));
+
+/* ---------- PWA: service worker + botón de instalación ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(err => {
+      console.warn('No se pudo registrar el service worker:', err);
+    });
+  });
+}
+
+let deferredInstallPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  installBtn.classList.add('show');
+});
+
+installBtn.addEventListener('click', async () => {
+  if(!deferredInstallPrompt) return;
+  installBtn.disabled = true;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  installBtn.classList.remove('show');
+});
+
+window.addEventListener('appinstalled', () => {
+  installBtn.classList.remove('show');
+});
+
+</script>
+</body>
+</html>
